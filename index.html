@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Network Fragmentation Simulator</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#071224 0%, #071831 100%);color:#e6eef8;font-family:Inter,system-ui,Arial}
+  .wrap{max-width:1150px;margin:28px auto;padding:18px}
+  h1{color:#60a5fa;margin:0 0 6px}
+  .lead{color:#9fb2d4;margin:6px 0 16px}
+  .card{background:#0b1220;border-radius:12px;padding:16px;margin-bottom:14px;border:1px solid rgba(255,255,255,0.03)}
+  .grid{display:grid;grid-template-columns:1fr 420px;gap:16px}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}}
+  label{display:block;margin-bottom:6px;color:#9fb2d4}
+  input,select{width:100%;padding:8px;border-radius:8px;border:1px solid #233044;background:transparent;color:inherit}
+  .row{display:flex;gap:12px}
+  .col{flex:1}
+  .controls{display:flex;gap:8px;margin-top:12px}
+  button{background:#2563eb;border:none;padding:10px 12px;border-radius:8px;color:white;font-weight:700;cursor:pointer}
+  button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04)}
+  .info{background:linear-gradient(180deg,#041427,#071a2b);padding:12px;border-radius:8px;border-left:4px solid #60a5fa}
+  .info h3{margin:0 0 6px;color:#60a5fa}
+  .info p{margin:6px 0;color:#b8d0e8}
+  .steps{margin-top:12px}
+  .step{background:linear-gradient(180deg,#051827,#061a2b);padding:12px;border-radius:8px;margin-bottom:10px;border-left:4px solid rgba(255,255,255,0.02)}
+  .step h4{margin:0 0 6px;color:#34d399}
+  .step p{margin:0;color:#9fb2d4;line-height:1.4}
+  #diagram{width:100%;height:360px;background:linear-gradient(180deg,#041224,#07182b);border-radius:10px;display:block}
+  .legend{display:flex;gap:10px;margin-top:8px}
+  .legend .item{display:flex;gap:8px;align-items:center;color:#9fb2d4}
+  .dot{width:18px;height:12px;border-radius:4px}
+  .output{background:#071427;padding:10px;border-radius:8px;margin-top:12px;border:1px solid rgba(255,255,255,0.03);font-family:ui-monospace,Menlo,monospace}
+  table{width:100%;border-collapse:collapse;margin-top:8px}
+  th,td{padding:8px;border:1px solid #233044;text-align:center;font-size:13px}
+  th{background:#081426;color:#60a5fa}
+  footer{margin-top:24px;text-align:center;color:#9fb2d4;font-size:14px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08)}
+  .small{font-size:13px;color:#9fb2d4}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Network Fragmentation Simulator</h1>
+    <p class="lead">Interactive visual demo showing sequential fragmentation, per-fragment fields, offsets and reassembly.</p>
+
+    <div class="card info">
+      <h3>What is fragmentation?</h3>
+      <p><strong>Fragmentation</strong> is the splitting of a network-layer datagram into smaller fragments so each fragment fits within the MTU of the link it traverses. This enables transmission across links that cannot carry the full original datagram in one frame.</p>
+      <p class="small"><strong>Important details (IPv4 focus):</strong></p>
+      <ul style="color:#b8d0e8">
+        <li><b>MTU</b> — maximum total bytes (header + payload) that a link/frame accepts.</li>
+        <li><b>Header repetition</b> — every fragment carries its own IP header, so fragmentation adds overhead.</li>
+        <li><b>Payload vs Packet</b> — payload = user data (what you enter). Packet/datagram = header + payload.</li>
+        <li><b>Offset units</b> — IPv4 uses 8-byte units for the fragment offset field; thus non-final fragments typically are multiples of 8 bytes.</li>
+        <li><b>MF (More Fragments)</b> — flag set to 1 on every fragment except the last, which has MF=0.</li>
+        <li><b>Reassembly</b> — the destination uses offsets and lengths to place fragments and reconstruct the original payload.</li>
+      </ul>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h3>Inputs</h3>
+          <div class="row">
+            <div class="col"><label>Number of nodes (path length)</label><input id="nodes" type="number" min="2" value="4" /></div>
+            <div class="col"><label>Payload size (bytes) — data only</label><input id="payload" type="number" min="1" value="5000" /></div>
+          </div>
+
+          <div class="row" style="margin-top:10px">
+            <div class="col"><label>MTU (bytes)</label><input id="mtu" type="number" min="68" value="1500" /></div>
+            <div class="col"><label>IP header size (bytes)</label><input id="header" type="number" min="1" value="20" /></div>
+          </div>
+
+          <div class="row" style="margin-top:10px">
+            <div class="col"><label>Alignment (bytes) (e.g., 8)</label><input id="align" type="number" min="1" value="8" /></div>
+            <div class="col"><label>Force fragments (0 = auto)</label><input id="force" type="number" min="0" value="0" /></div>
+          </div>
+
+          <div class="controls">
+            <button id="compute">Compute & Animate</button>
+            <button class="ghost" id="reset">Reset</button>
+            <button class="ghost" id="random">Random</button>
+          </div>
+
+          <div id="summary" class="output">Ready — set inputs and click <strong>Compute & Animate</strong>.</div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h3>Step-by-step computation</h3>
+          <div id="steps" class="steps">
+            <!-- detailed steps inserted here -->
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3>Sequential Visualization</h3>
+          <svg id="diagram" viewBox="0 0 1000 360" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="legend" style="margin-top:8px">
+            <div class="item"><div class="dot" style="background:#34d399"></div><div class="small">Fragment (in-transit)</div></div>
+            <div class="item"><div class="dot" style="background:#60a5fa"></div><div class="small">Reassembled payload</div></div>
+            <div class="item"><div class="dot" style="background:#ef4444"></div><div class="small">Dropped / lost</div></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h3>Detailed fragmentation table</h3>
+          <div id="fragTable" class="output">No fragments yet.</div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      Developed by <strong>Hia Yadav (24BCE5044)</strong> and <strong>Nithyakalyani Ramkumar (24BCE5261)</strong>
+    </footer>
+  </div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+
+  function computeFragments(payload, mtu, header, align, force) {
+    const payloadMax = mtu - header;
+    if (payloadMax <= 0) throw new Error('MTU must be greater than header.');
+    if (force > 0) {
+      const n = Math.max(1, Math.floor(force));
+      const base = Math.floor(payload / n);
+      const frags = [];
+      let rem = payload;
+      for (let i = 0; i < n; i++) {
+        const take = (i === n - 1) ? rem : base;
+        frags.push(take);
+        rem -= take;
+      }
+      return frags.map((f, i) => ({
+        id: i,
+        payload: f,
+        header,
+        total: f + header,
+        offsetBytes: frags.slice(0, i).reduce((a,b)=>a+b,0),
+        offsetUnits: Math.floor(frags.slice(0, i).reduce((a,b)=>a+b,0) / align),
+        MF: i === frags.length - 1 ? 0 : 1
+      }));
+    }
+
+    const alignedMax = Math.floor(payloadMax / align) * align || Math.min(payloadMax, payload);
+    if (alignedMax <= 0) throw new Error('No usable payload after header; increase MTU or reduce header.');
+    const count = Math.ceil(payload / alignedMax);
+    const frags = [];
+    let rem = payload;
+    for (let i = 0; i < count; i++) {
+      const take = (i === count - 1) ? rem : Math.min(alignedMax, rem);
+      frags.push(take);
+      rem -= take;
+    }
+    return frags.map((f, i) => ({
+      id: i,
+      payload: f,
+      header,
+      total: f + header,
+      offsetBytes: frags.slice(0, i).reduce((a,b)=>a+b,0),
+      offsetUnits: Math.floor(frags.slice(0, i).reduce((a,b)=>a+b,0) / align),
+      MF: i === frags.length - 1 ? 0 : 1
+    }));
+  }
+
+  function renderSteps(frags, payload, mtu, header, align) {
+    const steps = $('steps');
+    steps.innerHTML = '';
+
+    function add(title, html) {
+      const s = document.createElement('div');
+      s.className = 'step';
+      const h = document.createElement('h4'); h.textContent = title;
+      const p = document.createElement('p'); p.innerHTML = html;
+      s.appendChild(h); s.appendChild(p); steps.appendChild(s);
+    }
+
+    add('1. Calculate maximum data per fragment',
+        `MTU = <b>${mtu} bytes</b>, Header = <b>${header} bytes</b>.<br>
+         Maximum possible payload in a single fragment = MTU − Header = <b>${mtu - header} bytes</b>.<br>
+         This is an upper bound — alignment may reduce the usable payload.`);
+
+    const alignedMax = Math.floor((mtu - header) / align) * align || Math.min(mtu - header, payload);
+    add('2. Apply alignment (offset units)',
+        `Alignment = <b>${align} bytes</b>. IPv4 fragment offsets are measured in ${align}-byte units (commonly 8 bytes).<br>
+         Therefore non-final fragments should be multiples of ${align} bytes to ensure offsets are integer units.<br>
+         Usable per fragment after alignment = <b>${alignedMax} bytes</b>.`);
+
+    add('3. Determine number of fragments',
+        `Number of fragments = ceil(payload / usable_per_fragment) = <b>${frags.length}</b>.<br>
+         Payload = <b>${payload} bytes</b>. With usable ${alignedMax} bytes, we need ${frags.length} fragments.`);
+
+    // per-fragment details
+    const lines = frags.map(f => {
+      const start = f.offsetBytes;
+      const end = f.offsetBytes + f.payload - 1;
+      return `<b>Fragment ${f.id}:</b> payload=${f.payload}B, header=${f.header}B, total=${f.total}B, offset=${f.offsetBytes}B (${f.offsetUnits} units), MF=${f.MF}, byte-range=${start}-${end}`;
+    }).join('<br>');
+    add('4. Fragment table & per-fragment fields', lines);
+
+    const totalBytes = payload + frags.length * header;
+    add('5. Transmission overhead & reassembly',
+        `Total payload = <b>${payload} bytes</b>.<br>
+         Each fragment adds <b>${header} bytes</b> of header. Total bytes transmitted on the wire = payload + (num_fragments × header) = <b>${totalBytes} bytes</b>.<br>
+         Receiver reassembles fragments using offset fields; reassembly succeeds only when all fragments arrive.`);
+
+    add('6. Edge cases & notes',
+        `If any fragment is lost, reassembly fails until retransmission occurs (transport-dependent). IPv6 treats fragmentation differently: hosts perform fragmentation and routers generally do not fragment.`);
+  }
+
+  // draw nodes and prepare SVG fragment elements
+  function animateSequential(frags, numNodes, mtu, header) {
+    const svg = $('diagram');
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    const W = 1000, H = 360;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+    const left = 60, right = 60;
+    const usable = W - left - right;
+    const step = usable / (numNodes - 1);
+    const y = 60;
+
+    // draw nodes
+    const nodeX = [];
+    for (let i = 0; i < numNodes; i++) {
+      const x = left + i * step;
+      nodeX.push(x);
+      svg.appendChild(createSVG('circle', { cx: x, cy: y, r: 22, fill: '#061826', stroke: '#60a5fa', 'stroke-width': 2 }));
+      const t = createSVG('text', { x: x, y: y + 6, 'text-anchor': 'middle', 'font-size': 12, fill: '#e6eef8' });
+      t.textContent = (i === 0) ? 'SRC' : (i === numNodes - 1) ? 'DST' : 'R' + i;
+      svg.appendChild(t);
+      if (i < numNodes - 1) {
+        svg.appendChild(createSVG('line', { x1: x + 26, y1: y, x2: x + step - 26, y2: y, stroke: '#12343f', 'stroke-width': 2 }));
+      }
+    }
+
+    // bar path for visual
+    svg.appendChild(createSVG('rect', { x: nodeX[0] - 20, y: y + 40, width: nodeX[nodeX.length - 1] - nodeX[0] + 40, height: 8, rx: 4, fill: '#022f32', opacity: 0.6 }));
+
+    // create fragment elements (at source)
+    const fragElems = frags.map((f, idx) => {
+      const fx = nodeX[0] - 40;
+      const fy = 120 + idx * 28;
+      const maxPayload = Math.max(1, mtu - header);
+      const width = Math.max(36, (f.payload / maxPayload) * 160);
+      const rect = createSVG('rect', { x: fx, y: fy, width, height: 20, rx: 6, fill: '#34d399' });
+      const label = createSVG('text', { x: fx + 6, y: fy + 14, 'font-size': 11, fill: '#04241a' });
+      label.textContent = `${f.payload}B`;
+      // small badge with offset and MF
+      const badge = createSVG('g', {});
+      const badgeRect = createSVG('rect', { x: fx + width + 8, y: fy, width: 86, height: 20, rx: 6, fill: '#0f1720', stroke: '#173f2f' });
+      const badgeText = createSVG('text', { x: fx + width + 12, y: fy + 14, 'font-size': 10, fill: '#a7f3d0' });
+      badgeText.textContent = `off:${f.offsetBytes} MF:${f.MF}`;
+      badge.appendChild(badgeRect); badge.appendChild(badgeText);
+
+      svg.appendChild(rect); svg.appendChild(label); svg.appendChild(badge);
+      return { rect, label, badge, x: fx, y: fy, width };
+    });
+
+    // sequentially animate: send fragment 0 fully across hops (hops one by one with small pauses), then fragment 1, ...
+    let currentIndex = 0;
+    function sendOneFragment(i) {
+      if (i >= fragElems.length) {
+        // after all fragments, show reassembly
+        setTimeout(showReassembly, 600);
+        return;
+      }
+      const fe = fragElems[i];
+      let hop = 0;
+      function goHop() {
+        if (hop >= nodeX.length) {
+          // done this fragment, start next after a tiny pause
+          setTimeout(()=> sendOneFragment(i + 1), 180);
+          return;
+        }
+        const targetX = nodeX[hop] - 40;
+        const startX = parseFloat(fe.rect.getAttribute('x'));
+        const dx = (targetX - startX) / 18;
+        let step = 0;
+        const timer = setInterval(() => {
+          step++;
+          const newX = startX + dx * step;
+          fe.rect.setAttribute('x', newX);
+          fe.label.setAttribute('x', newX + 6);
+          fe.badge.childNodes.forEach(n => {
+            if (n.tagName === 'rect' || n.tagName === 'text') {
+              // move badge too
+              const badgeX = newX + fe.width + 8;
+              if (n.tagName === 'rect') n.setAttribute('x', badgeX);
+              if (n.tagName === 'text') n.setAttribute('x', badgeX + 4);
+            }
+          });
+          if (step >= 18) {
+            clearInterval(timer);
+            hop++;
+            // small pause on each hop
+            setTimeout(goHop, 90);
+          }
+        }, 20);
+      }
+      goHop();
+    }
+
+    function showReassembly() {
+      const destX = nodeX[nodeX.length - 1];
+      const rx = destX - 80, ry = H - 110, rw = 160, rh = 48;
+      svg.appendChild(createSVG('rect', { x: rx, y: ry, width: rw, height: rh, rx: 8, fill: '#071827', stroke: '#60a5fa', 'stroke-width': 2 }));
+      svg.appendChild(createSVG('text', { x: destX, y: ry + 30, 'text-anchor': 'middle', 'font-size': 13, fill: '#e6eef8' })).textContent = 'Reassembled';
+      // stacking bars showing payload accumulation
+      const total = frags.reduce((a,b)=>a+b.payload,0);
+      let acc = 0;
+      frags.forEach((f, idx) => {
+        const barW = Math.max(20, (f.payload / total) * (rw - 12));
+        const bar = createSVG('rect', { x: rx + 6 + acc, y: ry + 8, width: 0, height: rh - 16, rx: 4, fill: '#34d399' });
+        svg.appendChild(bar);
+        // grow animation
+        let step = 0; const steps = 10;
+        const grow = setInterval(() => {
+          step++;
+          bar.setAttribute('width', (barW / steps) * step);
+          if (step >= steps) clearInterval(grow);
+        }, 40);
+        acc += barW;
+      });
+    }
+
+    // start sequential sending
+    sendOneFragment(0);
+  }
+
+  function createSVG(tag, attrs) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+
+  // render fragment table HTML
+  function renderTable(frags) {
+    const box = $('fragTable'); box.innerHTML = '';
+    if (!frags || frags.length === 0) { box.textContent = 'No fragments yet.'; return; }
+    const table = document.createElement('table');
+    table.innerHTML = `<tr><th>Frag #</th><th>Payload (B)</th><th>Header (B)</th><th>Total (B)</th><th>Offset (B)</th><th>Offset units</th><th>MF</th><th>Byte range</th></tr>`;
+    frags.forEach(f => {
+      const tr = document.createElement('tr');
+      const start = f.offsetBytes;
+      const end = f.offsetBytes + f.payload - 1;
+      tr.innerHTML = `<td>${f.id}</td><td>${f.payload}</td><td>${f.header}</td><td>${f.total}</td><td>${f.offsetBytes}</td><td>${f.offsetUnits}</td><td>${f.MF}</td><td>${start}-${end}</td>`;
+      table.appendChild(tr);
+    });
+    box.appendChild(table);
+  }
+
+  // wiring UI
+  $('compute').addEventListener('click', () => {
+    try {
+      const nodes = Math.max(2, Number($('nodes').value));
+      const payload = Math.max(0, Number($('payload').value));
+      const mtu = Math.max(68, Number($('mtu').value));
+      const header = Math.max(1, Number($('header').value));
+      const align = Math.max(1, Number($('align').value));
+      const force = Math.max(0, Number($('force').value));
+
+      // hops default labels (just for display)
+      const hops = [];
+      for (let i = 0; i < nodes; i++) hops.push(i === 0 ? 'SRC' : (i === nodes - 1 ? 'DST' : 'R' + i));
+
+      const frags = computeFragments(payload, mtu, header, align, force);
+      $('summary').innerHTML = `<b>Payload:</b> ${payload} B &nbsp; <b>MTU:</b> ${mtu} B &nbsp; <b>Header:</b> ${header} B &nbsp; <b>Fragments:</b> ${frags.length}`;
+      renderSteps(frags, payload, mtu, header, align);
+      renderTable(frags);
+      animateSequential(frags, nodes, mtu, header);
+    } catch (err) {
+      alert('Error: ' + err.message);
+    }
+  });
+
+  $('reset').addEventListener('click', () => {
+    $('nodes').value = 4; $('payload').value = 5000; $('mtu').value = 1500; $('header').value = 20; $('align').value = 8; $('force').value = 0;
+    $('summary').textContent = 'Ready — set inputs and click Compute & Animate.'; $('steps').innerHTML = ''; $('fragTable').innerHTML = 'No fragments yet.';
+    const svg = $('diagram'); while (svg.firstChild) svg.removeChild(svg.firstChild);
+  });
+
+  $('random').addEventListener('click', () => {
+    $('payload').value = 500 + Math.floor(Math.random() * 9000);
+    $('mtu').value = 500 + Math.floor(Math.random() * 1000);
+    $('header').value = [20,24,28][Math.floor(Math.random()*3)];
+    $('align').value = [1,8][Math.floor(Math.random()*2)];
+    $('compute').click();
+  });
+})();
+</script>
+</body>
+</html>
